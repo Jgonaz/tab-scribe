@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>TabScribe · Grabaciones</title>
+<link rel="stylesheet" href="lib/ui.css">
+<style>
+  body { max-width: 860px; margin: 32px auto; padding: 0 16px; }
+  .meta { color: var(--muted); margin-bottom: 12px; }
+  audio { width: 100%; margin: 8px 0 12px; }
+  .list a.item { display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin: 8px 0; text-decoration: none; }
+  .list a.item:hover { border-color: var(--accent); }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; border-radius: 6px; border: 1px solid var(--border); }
+  .shots figcaption { font: 12px ui-monospace, monospace; color: var(--muted); }
+  .captions p { margin: 0 0 6px; }
+  .captions .t { color: var(--muted); font: 12px ui-monospace, monospace; margin-right: 6px; }
+  #progress { margin: 8px 0; }
+  code.path { user-select: all; }
+</style>
+<body>
+  <div id="app"></div>
+  <script type="module" src="recordings.js"></script>
+</body>
+</html>

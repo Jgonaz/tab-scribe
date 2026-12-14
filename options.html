@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>TabScribe · Opciones</title>
+<link rel="stylesheet" href="lib/ui.css">
+<style>
+  body { max-width: 640px; margin: 32px auto; padding: 0 16px; }
+  details { margin-top: 20px; }
+  summary { cursor: pointer; font-weight: 600; }
+</style>
+<body>
+  <h1>TabScribe · Opciones</h1>
+  <p class="hint">Todo se queda en este navegador y en tu carpeta de Descargas.</p>
+
+  <h2>Micrófono</h2>
+  <label class="row" style="font-weight:400"><input type="checkbox" id="useMic" style="width:auto"> Grabar también mi micrófono</label>
+  <div class="row" style="margin-top:8px">
+    <button id="grantMic">Conceder permiso de micrófono</button>
+    <span id="micStatus" class="hint"></span>
+  </div>
+  <label for="micDeviceId">Dispositivo</label>
+  <select id="micDeviceId"><option value="">Predeterminado del sistema</option></select>
+  <label for="myName">Cómo te llamo en la transcripción</label>
+  <input id="myName">
+  <p class="hint">Usa auriculares: si la reunión sale por los altavoces, el micro la vuelve a captar y aparecerá duplicada como si la hubieras dicho tú.</p>
+
+  <h2>Capturas</h2>
+  <label class="row" style="font-weight:400"><input type="checkbox" id="screenshots" style="width:auto"> Sacar capturas de la pestaña</label>
+  <div class="row">
+    <div style="flex:1"><label for="screenshotIntervalSec">Cada (segundos)</label><input id="screenshotIntervalSec" type="number" min="1" max="120"></div>
+    <div style="flex:1"><label for="screenshotChangePct">Guardar si cambia al menos (% de píxeles)</label><input id="screenshotChangePct" type="number" min="0" max="100" step="0.5"></div>
+  </div>
+  <p class="hint">Con 0 % se guardan todas. Con 2 % se descartan las que son iguales a la anterior (vídeo de caras con poco movimiento, pantalla quieta) y se guardan los cambios de diapositiva o de pantalla compartida.</p>
+
+  <h2>Teams</h2>
+  <label class="row" style="font-weight:400"><input type="checkbox" id="teamsCaptions" style="width:auto"> Leer los subtítulos en directo de Teams (para poner nombre a los hablantes)</label>
+  <p class="hint">Actívalos en la reunión: Más → Idioma y voz → Activar subtítulos en directo. Solo los ves tú.</p>
+  <details>
+    <summary>Avanzado: selectores de los subtítulos</summary>
+    <p class="hint">Si Microsoft cambia el HTML de Teams y dejan de llegar subtítulos, ajusta aquí los selectores CSS.</p>
+    <label for="captionTextSelector">Texto de cada subtítulo</label>
+    <input id="captionTextSelector">
+    <label for="captionAuthorSelector">Autor (se busca subiendo desde el texto)</label>
+    <input id="captionAuthorSelector">
+  </details>
+
+  <h2>Exportación</h2>
+  <label for="folder">Subcarpeta dentro de Descargas</label>
+  <input id="folder">
+  <p class="hint">Cada grabación crea <code>Descargas\&lt;subcarpeta&gt;\AAAA-MM-DD HH.MM Título\</code>. Desactiva en Chrome "Preguntar dónde guardar cada archivo" o te preguntará por cada fichero.</p>
+
+  <div class="row" style="margin-top:20px">
+    <button id="save" class="primary">Guardar</button>
+    <span id="saveStatus"></span>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

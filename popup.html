@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<link rel="stylesheet" href="lib/ui.css">
+<style>
+  body { width: 300px; padding: 14px; }
+  #timer { font: 600 28px/1 ui-monospace, monospace; margin: 8px 0; }
+  #title { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meter { display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: #188038; transition: width .15s; }
+  #toggle { width: 100%; margin: 10px 0; padding: 10px; }
+  #counters { font-size: 12px; color: var(--muted); }
+  .links { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
+  #micWarn, #capWarn, #error { font-size: 12px; margin: 6px 0; }
+</style>
+<body>
+  <div id="state">Listo para grabar</div>
+  <div id="timer">00:00:00</div>
+  <div id="title"></div>
+
+  <div class="meter"><span>Pestaña</span><div class="bar"><div id="lvlTab"></div></div></div>
+  <div class="meter" id="micMeter"><span>Mi micro</span><div class="bar"><div id="lvlMic"></div></div></div>
+  <div id="counters"></div>
+
+  <label class="row" style="font-weight:400"><input type="checkbox" id="useMic" style="width:auto"> Incluir mi micrófono</label>
+
+  <button id="toggle" class="primary">Grabar esta pestaña</button>
+  <div id="error" class="error"></div>
+  <div id="capWarn" class="error" hidden>No llega ningún subtítulo de Teams: ¿los tienes activados? (Más → Idioma y voz → Activar subtítulos en directo)</div>
+  <div id="micWarn" class="error" hidden>El micrófono no tiene permiso todavía. <a href="#" id="fixMic">Concederlo</a></div>
+
+  <div class="links">
+    <a href="#" id="openRecordings">Grabaciones</a>
+    <a href="#" id="openOptions">Opciones</a>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
