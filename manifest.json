@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TabScribe",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Graba una pestaña (audio, tu micro, capturas y subtítulos de Teams) y lo deja todo en una carpeta para procesarlo en local.",
   "minimum_chrome_version": "116",
   "permissions": [

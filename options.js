@@ -1,8 +1,9 @@
 import { DEFAULTS, getSettings } from './lib/settings.js';
+import { getExportDir, pickExportDir, clearExportDir, dirPermission } from './lib/fsdir.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXT_FIELDS = ['myName', 'captionTextSelector', 'captionAuthorSelector', 'folder'];
-const NUM_FIELDS = ['screenshotIntervalSec', 'screenshotChangePct'];
+const NUM_FIELDS = ['screenshotIntervalSec', 'screenshotChangePct', 'screenshotMaxWidth', 'screenshotQuality'];
 const CHECK_FIELDS = ['useMic', 'screenshots', 'teamsCaptions'];
 
 function status(el, msg, cls = '') { $(el).textContent = msg; $(el).className = cls; }
@@ -48,6 +49,8 @@ async function save() {
   }
   values.screenshotIntervalSec = Math.min(120, Math.max(1, Math.round(values.screenshotIntervalSec)));
   values.screenshotChangePct = Math.min(100, Math.max(0, values.screenshotChangePct));
+  values.screenshotMaxWidth = Math.min(3840, Math.max(0, Math.round(values.screenshotMaxWidth)));
+  values.screenshotQuality = Math.min(100, Math.max(50, Math.round(values.screenshotQuality)));
   values.folder = sanitizeFolder(values.folder);
   await chrome.storage.local.set(values);
   await init();
@@ -61,6 +64,27 @@ async function init() {
   refreshMic();
 }
 
+async function refreshDir() {
+  const handle = await getExportDir();
+  $('clearDir').hidden = !handle;
+  if (!handle) {
+    status('dirStatus', 'Ninguna: se usan las descargas de Chrome', 'hint');
+    return;
+  }
+  const perm = await dirPermission(handle).catch(() => 'denied');
+  status('dirStatus', perm === 'granted' ? `«${handle.name}» (acceso concedido)` : `«${handle.name}» (Chrome pedirá confirmar el acceso al exportar)`, perm === 'granted' ? 'ok' : 'hint');
+}
+
+$('pickDir').onclick = async () => {
+  try {
+    await pickExportDir();
+  } catch (e) {
+    if (e.name !== 'AbortError') status('dirStatus', `No se pudo elegir la carpeta: ${e.message}`, 'error');
+  }
+  refreshDir();
+};
+$('clearDir').onclick = async () => { await clearExportDir(); refreshDir(); };
+refreshDir();
 $('grantMic').onclick = grantMic;
 $('save').onclick = save;
 init();

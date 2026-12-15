@@ -9,8 +9,9 @@ Funciona con cualquier pestaña que reproduzca audio: reuniones en Teams, Meet o
 1. `chrome://extensions` → activa el **Modo de desarrollador**.
 2. **Cargar descomprimida** → elige esta carpeta.
 3. Fija el icono en la barra.
-4. En **Opciones**, pulsa **Conceder permiso de micrófono** (solo una vez).
-5. En `chrome://settings/downloads`, desactiva *Preguntar dónde guardar cada archivo*; si no, Chrome preguntará por cada fichero exportado.
+4. En **Opciones**:
+   - Pulsa **Conceder permiso de micrófono** (solo una vez).
+   - En *Exportación*, pulsa **Elegir carpeta…**. La extensión escribirá ahí directamente, sin pasar por las descargas de Chrome. Cuando Chrome pida confirmar el acceso, elige *Permitir en cada visita*.
 
 Requiere Chrome 116 o superior.
 
@@ -19,14 +20,14 @@ Requiere Chrome 116 o superior.
 1. Abre la pestaña que quieres grabar. En Teams Web, activa los subtítulos en directo (Más → Idioma y voz → Activar subtítulos en directo) si quieres que se guarde quién dice qué.
 2. Icono → **Grabar esta pestaña**. El popup muestra el tiempo, los niveles de la pestaña y del micro, las capturas guardadas y los subtítulos recibidos.
 3. Puedes cerrar el popup; la grabación continúa (`REC` en el icono).
-4. Icono → **Detener y guardar**. Se abre la página de la grabación y se exporta sola a Descargas.
+4. Icono → **Detener y guardar**. Se abre la página de la grabación y se exporta sola a la carpeta de destino.
 
 Si cierras la pestaña grabada, la grabación se guarda y se exporta igualmente.
 
 ## Qué se exporta
 
 ```
-Descargas\TabScribe\2026-12-14 15.00 Reunión semanal\
+<carpeta de destino>\2026-12-14 15.00 Reunión semanal\
   audio.webm             pestaña + micro mezclados
   audio-pestana.webm     solo la pestaña
   audio-micro.webm       solo tu micrófono
@@ -72,15 +73,15 @@ Los tiempos (`tMs`, `startMs`, `endMs`) son milisegundos desde el inicio de la g
 ## Opciones
 
 - **Micrófono:** activar o desactivar, elegir dispositivo y la etiqueta con la que se te identifica (`myName`).
-- **Capturas:** intervalo (5 s por defecto) y cuánto tiene que cambiar la imagen para guardarla (2 % de píxeles por defecto; con 0 % se guardan todas).
+- **Capturas:** intervalo (5 s por defecto), cuánto tiene que cambiar la imagen para guardarla (2 % de píxeles por defecto; con 0 % se guardan todas), ancho máximo (por defecto la resolución real de la pestaña, hasta 3840 px) y calidad JPEG (90 %).
 - **Teams:** leer o no los subtítulos. En *Avanzado* están los selectores CSS por si Microsoft cambia el HTML.
-- **Exportación:** subcarpeta dentro de Descargas.
+- **Exportación:** carpeta de destino (File System Access API). Si no se elige ninguna, se usan las descargas de Chrome hacia `Descargas\<subcarpeta>\`. En ese caso conviene desactivar *Preguntar dónde guardar cada archivo* en `chrome://settings/downloads`.
 
 ## Cómo funciona
 
 - **Captura.** `chrome.tabCapture` da el audio y el vídeo de la pestaña. La grabación ocurre en un documento offscreen (MV3). Mientras Chrome captura la pestaña, la silencia; la extensión vuelve a enviar ese audio a los altavoces para que sigas oyéndola.
 - **Audio.** `MediaRecorder` graba en Opus/WebM tres pistas: la mezcla, la pestaña sola y el micro solo (con cancelación de eco).
-- **Capturas.** Cada N segundos se toma un fotograma y se compara, en miniatura (64×36, escala de grises), con la última captura guardada. Solo se guarda si cambia lo suficiente: así se queda con los cambios de diapositiva o de pantalla compartida y no con cientos de imágenes casi iguales.
+- **Capturas.** El vídeo de la pestaña se pide a su resolución real (tamaño en px CSS × `devicePixelRatio`). Cada N segundos se toma un fotograma y se compara, en miniatura (64×36, escala de grises), con la última captura guardada. Solo se guarda si cambia lo suficiente: así se queda con los cambios de diapositiva o de pantalla compartida y no con cientos de imágenes casi iguales.
 - **Subtítulos de Teams.** Al empezar a grabar una pestaña de Teams, se inyecta `content/teams-captions.js` con `chrome.scripting`, usando el permiso temporal `activeTab`, así que no hace falta ningún permiso permanente sobre Teams. El script solo **lee** el panel de subtítulos con un `MutationObserver` (no modifica la página) y envía cada frase con su autor y sus tiempos.
 - **Almacenamiento.** Cada grabación se guarda también en IndexedDB de la extensión: desde **Grabaciones** se puede volver a exportar o borrar.
 

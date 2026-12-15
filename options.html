@@ -30,6 +30,10 @@
     <div style="flex:1"><label for="screenshotIntervalSec">Cada (segundos)</label><input id="screenshotIntervalSec" type="number" min="1" max="120"></div>
     <div style="flex:1"><label for="screenshotChangePct">Guardar si cambia al menos (% de píxeles)</label><input id="screenshotChangePct" type="number" min="0" max="100" step="0.5"></div>
   </div>
+  <div class="row">
+    <div style="flex:1"><label for="screenshotMaxWidth">Ancho máximo (px, 0 = resolución real)</label><input id="screenshotMaxWidth" type="number" min="0" max="3840" step="10"></div>
+    <div style="flex:1"><label for="screenshotQuality">Calidad JPEG (%)</label><input id="screenshotQuality" type="number" min="50" max="100"></div>
+  </div>
   <p class="hint">Con 0 % se guardan todas. Con 2 % se descartan las que son iguales a la anterior (vídeo de caras con poco movimiento, pantalla quieta) y se guardan los cambios de diapositiva o de pantalla compartida.</p>
 
   <h2>Teams</h2>
@@ -45,9 +49,16 @@
   </details>
 
   <h2>Exportación</h2>
-  <label for="folder">Subcarpeta dentro de Descargas</label>
+  <label>Carpeta de destino</label>
+  <div class="row">
+    <button id="pickDir">Elegir carpeta…</button>
+    <button id="clearDir" hidden>Quitar</button>
+    <span id="dirStatus" class="hint"></span>
+  </div>
+  <p class="hint">Recomendado: la extensión escribe directamente en esa carpeta, sin pasar por las descargas de Chrome (sin diálogos ni barra de descargas). Cada grabación crea dentro una carpeta <code>AAAA-MM-DD HH.MM Título</code>. Cuando Chrome pida confirmar el acceso, elige «Permitir en cada visita».</p>
+  <label for="folder">Si no eliges carpeta: subcarpeta dentro de Descargas</label>
   <input id="folder">
-  <p class="hint">Cada grabación crea <code>Descargas\&lt;subcarpeta&gt;\AAAA-MM-DD HH.MM Título\</code>. Desactiva en Chrome "Preguntar dónde guardar cada archivo" o te preguntará por cada fichero.</p>
+  <p class="hint">En ese caso se usan las descargas de Chrome: desactiva «Preguntar dónde guardar cada archivo» en <code>chrome://settings/downloads</code> o te preguntará por cada fichero.</p>
 
   <div class="row" style="margin-top:20px">
     <button id="save" class="primary">Guardar</button>

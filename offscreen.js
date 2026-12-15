@@ -13,7 +13,7 @@ const METER_MS = 200;
 const THUMB_W = 64;
 const THUMB_H = 36;
 const PIXEL_DIFF = 24;      // diferencia de gris (0-255) para contar un píxel como cambiado
-const MAX_SHOT_W = 1600;
+const MAX_CAPTURE_W = 3840;
 
 let session = null;
 
@@ -73,7 +73,9 @@ async function getMic(deviceId) {
 // ---------- Capturas ----------
 
 class Screenshotter {
-  constructor(videoTrack, t0, { intervalSec, changePct }) {
+  constructor(videoTrack, t0, { intervalSec, changePct, maxWidth, quality }) {
+    this.maxWidth = maxWidth > 0 ? maxWidth : Infinity;
+    this.quality = quality;
     this.t0 = t0;
     this.changeFraction = Math.max(0, changePct) / 100;
     this.shots = [];
@@ -121,11 +123,11 @@ class Screenshotter {
       if (!w || !h) return;
       const gray = this.thumbnail();
       if (!this.changedEnough(gray)) return;
-      const scale = Math.min(1, MAX_SHOT_W / w);
+      const scale = Math.min(1, this.maxWidth / w);
       this.canvas.width = Math.round(w * scale);
       this.canvas.height = Math.round(h * scale);
       this.canvas.getContext('2d').drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
-      const blob = await new Promise((r) => this.canvas.toBlob(r, 'image/jpeg', 0.82));
+      const blob = await new Promise((r) => this.canvas.toBlob(r, 'image/jpeg', this.quality));
       if (blob) {
         this.shots.push({ tMs: Date.now() - this.t0, blob });
         this.lastThumb = gray;
@@ -161,21 +163,36 @@ function onCaptions(items, sender) {
 
 // ---------- Ciclo de grabación ----------
 
-async function start({ streamId, tabId, title, url, isTeams, settings }) {
+/** Restricciones de vídeo a la resolución real de la pestaña (px CSS × devicePixelRatio). */
+function videoConstraints(streamId, size, exact) {
+  const base = { chromeMediaSource: 'tab', chromeMediaSourceId: streamId, maxFrameRate: 5 };
+  if (!exact || !size?.width || !size?.height) return { mandatory: { ...base, maxWidth: 1920, maxHeight: 1080 } };
+  let w = Math.round(size.width * (size.dpr || 1));
+  let h = Math.round(size.height * (size.dpr || 1));
+  if (w > MAX_CAPTURE_W) { h = Math.round((h * MAX_CAPTURE_W) / w); w = MAX_CAPTURE_W; }
+  return { mandatory: { ...base, minWidth: w, maxWidth: w, minHeight: h, maxHeight: h } };
+}
+
+async function start({ streamId, tabId, title, url, isTeams, settings, size }) {
   if (session) throw new Error('Ya hay una grabación en curso.');
   const wantShots = !!settings.screenshots;
 
   let tabStream;
   const tabConstraint = { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId } };
+  const capture = (exact) => navigator.mediaDevices.getUserMedia({
+    audio: tabConstraint,
+    video: wantShots ? videoConstraints(streamId, size, exact) : false,
+  });
   try {
-    tabStream = await navigator.mediaDevices.getUserMedia({
-      audio: tabConstraint,
-      video: wantShots
-        ? { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId, maxWidth: 1920, maxHeight: 1080, maxFrameRate: 5 } }
-        : false,
-    });
+    tabStream = await capture(true);
   } catch (e) {
-    throw new Error(`No se pudo capturar la pestaña: ${e.message || e.name}`);
+    if (!wantShots) throw new Error(`No se pudo capturar la pestaña: ${e.message || e.name}`);
+    // Si Chrome no acepta la resolución exacta, probamos con un máximo de 1920×1080.
+    try {
+      tabStream = await capture(false);
+    } catch (e2) {
+      throw new Error(`No se pudo capturar la pestaña: ${e2.message || e2.name}`);
+    }
   }
   const tabAudio = new MediaStream(tabStream.getAudioTracks());
 
@@ -213,7 +230,7 @@ async function start({ streamId, tabId, title, url, isTeams, settings }) {
 
   const videoTrack = tabStream.getVideoTracks()[0];
   const shooter = videoTrack
-    ? new Screenshotter(videoTrack, t0, { intervalSec: settings.screenshotIntervalSec, changePct: settings.screenshotChangePct })
+    ? new Screenshotter(videoTrack, t0, { intervalSec: settings.screenshotIntervalSec, changePct: settings.screenshotChangePct, maxWidth: settings.screenshotMaxWidth, quality: settings.screenshotQuality / 100 })
     : null;
 
   const levels = { tab: 0, mic: micStream ? 0 : null };

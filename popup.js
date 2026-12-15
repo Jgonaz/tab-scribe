@@ -1,5 +1,6 @@
 import { getSettings } from './lib/settings.js';
 import { fmtClock } from './lib/util.js';
+import { getExportDir } from './lib/fsdir.js';
 
 const $ = (id) => document.getElementById(id);
 const send = (type, extra = {}) => chrome.runtime.sendMessage({ target: 'background', type, ...extra });
@@ -66,7 +67,8 @@ async function toggle() {
       throw new Error('Esta pestaña no se puede grabar (páginas internas del navegador).');
     }
     const streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id });
-    const r = await send('start', { streamId, tabId: tab.id, title: tab.title, url: tab.url });
+    const size = { width: tab.width, height: tab.height, dpr: window.devicePixelRatio || 1 };
+    const r = await send('start', { streamId, tabId: tab.id, title: tab.title, url: tab.url, size });
     if (!r?.ok) throw new Error(r?.error || 'No se pudo iniciar la grabación');
     if (r.captionsError) startWarnings.push(r.captionsError);
   } catch (e) {
@@ -95,6 +97,8 @@ async function init() {
   const openOptions = (e) => { e.preventDefault(); chrome.runtime.openOptionsPage(); };
   $('openOptions').onclick = openOptions;
   $('fixMic').onclick = openOptions;
+  $('fixDir').onclick = openOptions;
+  getExportDir().then((h) => { $('dirWarn').hidden = !!h; }).catch(() => {});
   $('openRecordings').onclick = (e) => { e.preventDefault(); chrome.tabs.create({ url: 'recordings.html' }); };
   checkMic(st);
   await refresh();

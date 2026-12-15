@@ -1,5 +1,6 @@
 import { getRecording, listRecordings, putRecording, deleteRecording } from './lib/db.js';
 import { getSettings } from './lib/settings.js';
+import { getExportDir, dirPermission, writeFile } from './lib/fsdir.js';
 import { fmtClock, folderName, localIso } from './lib/util.js';
 
 const app = document.getElementById('app');
@@ -17,7 +18,7 @@ function setProgress(msg, cls = 'hint') {
   el.className = cls;
 }
 
-// ---------- Exportación a Descargas ----------
+// ---------- Exportación ----------
 
 function shotFiles(rec) {
   const used = new Set();
@@ -27,6 +28,51 @@ function shotFiles(rec) {
     used.add(name);
     return { name, tMs: s.tMs, blob: s.blob };
   });
+}
+
+/** Lista ordenada de [ruta, blob]: audios, subtítulos, capturas y reunion.json el último. */
+function exportFiles(rec) {
+  const shots = shotFiles(rec);
+  const files = [
+    ['audio.webm', rec.audio.mix],
+    ['audio-pestana.webm', rec.audio.tab],
+  ];
+  if (rec.audio.mic) files.push(['audio-micro.webm', rec.audio.mic]);
+  if (rec.captions?.length) files.push(['subtitulos-teams.json', jsonBlob(rec.captions)]);
+  for (const s of shots) files.push([s.name, s.blob]);
+  const meta = {
+    app: 'TabScribe',
+    version: 2,
+    title: rec.title,
+    url: rec.url,
+    isTeams: rec.isTeams,
+    startedAt: localIso(rec.startedAt),
+    durationMs: rec.durationMs,
+    myName: rec.myName,
+    files: {
+      mix: 'audio.webm',
+      tab: 'audio-pestana.webm',
+      mic: rec.audio.mic ? 'audio-micro.webm' : null,
+      captions: rec.captions?.length ? 'subtitulos-teams.json' : null,
+    },
+    screenshots: shots.map((s) => ({ file: s.name, tMs: s.tMs })),
+  };
+  files.push(['reunion.json', jsonBlob(meta)]); // su presencia indica que la carpeta está completa
+  return files;
+}
+
+/** Escribe en la carpeta elegida en Opciones (sin pasar por las descargas de Chrome). */
+async function exportToDir(rec, root) {
+  const name = folderName(rec);
+  const dir = await root.getDirectoryHandle(name, { create: true });
+  const files = exportFiles(rec);
+  for (const [i, [path, blob]] of files.entries()) {
+    setProgress(`Guardando ${i + 1}/${files.length}: ${path}`);
+    await writeFile(dir, path, blob);
+  }
+  rec.exportedTo = `${root.name}\\${name}`;
+  rec.exportMode = 'dir';
+  rec.exportDownloadId = null;
 }
 
 function waitDownload(downloadId) {
@@ -46,45 +92,19 @@ function waitDownload(downloadId) {
   });
 }
 
-async function exportRecording(rec) {
+/** Alternativa sin carpeta elegida: descargas de Chrome a Descargas/<subcarpeta>/. */
+async function exportToDownloads(rec) {
   const st = await getSettings();
   const dir = `${st.folder}/${folderName(rec)}`;
-  const shots = shotFiles(rec);
-  const files = [
-    ['audio.webm', rec.audio.mix],
-    ['audio-pestana.webm', rec.audio.tab],
-  ];
-  if (rec.audio.mic) files.push(['audio-micro.webm', rec.audio.mic]);
-  for (const s of shots) files.push([s.name, s.blob]);
-  if (rec.captions?.length) files.push(['subtitulos-teams.json', jsonBlob(rec.captions)]);
-
-  const meta = {
-    app: 'TabScribe',
-    version: 2,
-    title: rec.title,
-    url: rec.url,
-    isTeams: rec.isTeams,
-    startedAt: localIso(rec.startedAt),
-    durationMs: rec.durationMs,
-    myName: rec.myName,
-    files: {
-      mix: 'audio.webm',
-      tab: 'audio-pestana.webm',
-      mic: rec.audio.mic ? 'audio-micro.webm' : null,
-      captions: rec.captions?.length ? 'subtitulos-teams.json' : null,
-    },
-    screenshots: shots.map((s) => ({ file: s.name, tMs: s.tMs })),
-  };
-  files.push(['reunion.json', jsonBlob(meta)]); // el último: su presencia indica que la carpeta está completa
-
+  const files = exportFiles(rec);
   let firstId = null;
   await chrome.downloads.setUiOptions({ enabled: false }).catch(() => {});
   try {
-    for (const [i, [name, blob]] of files.entries()) {
-      setProgress(`Guardando ${i + 1}/${files.length}: ${name}`);
+    for (const [i, [path, blob]] of files.entries()) {
+      setProgress(`Guardando ${i + 1}/${files.length}: ${path}`);
       const url = URL.createObjectURL(blob);
       try {
-        const dlId = await chrome.downloads.download({ url, filename: `${dir}/${name}`, conflictAction: 'overwrite', saveAs: false });
+        const dlId = await chrome.downloads.download({ url, filename: `${dir}/${path}`, conflictAction: 'overwrite', saveAs: false });
         firstId ??= dlId;
         await waitDownload(dlId);
       } finally {
@@ -94,10 +114,29 @@ async function exportRecording(rec) {
   } finally {
     await chrome.downloads.setUiOptions({ enabled: true }).catch(() => {});
   }
-  rec.exportedTo = dir;
+  rec.exportedTo = `Descargas\\${dir.replaceAll('/', '\\')}`;
+  rec.exportMode = 'downloads';
   rec.exportDownloadId = firstId;
+}
+
+/**
+ * Exporta la grabación. Devuelve 'done', o 'needs-permission' si hay carpeta
+ * elegida pero el navegador pide confirmar el acceso (requiere un clic).
+ */
+async function exportRecording(rec, interactive) {
+  const root = await getExportDir();
+  if (root) {
+    const perm = await dirPermission(root, interactive);
+    if (perm !== 'granted') {
+      if (!interactive) return 'needs-permission';
+      throw new Error('No se concedió acceso a la carpeta de destino.');
+    }
+    await exportToDir(rec, root);
+  } else {
+    await exportToDownloads(rec);
+  }
   await putRecording(rec);
-  return dir;
+  return 'done';
 }
 
 // ---------- Vistas ----------
@@ -115,10 +154,9 @@ async function renderList() {
 function renderExported(rec) {
   const el = document.getElementById('exported');
   if (!rec.exportedTo) { el.innerHTML = ''; return; }
-  const winPath = `Descargas\\${rec.exportedTo.replaceAll('/', '\\')}`;
-  el.innerHTML = `<p class="ok">Exportada en <code class="path">${esc(winPath)}</code></p>
+  el.innerHTML = `<p class="ok">Exportada en <code class="path">${esc(rec.exportedTo)}</code></p>
     <p class="hint">La carpeta contiene el audio, las capturas y <code>reunion.json</code> con los metadatos, lista para transcribir o procesar con la herramienta que prefieras.</p>`;
-  document.getElementById('openFolder').disabled = !rec.exportDownloadId;
+  document.getElementById('openFolder').hidden = !rec.exportDownloadId;
 }
 
 async function renderDetail() {
@@ -141,8 +179,8 @@ async function renderDetail() {
       · ${shots.length} capturas${rec.isTeams ? ` · ${caps.length} subtítulos de Teams` : ''}</div>
     <audio controls src="${URL.createObjectURL(rec.audio.mix)}"></audio>
     <div class="row">
-      <button id="export" class="primary">${rec.exportedTo ? 'Volver a exportar' : 'Exportar a Descargas'}</button>
-      <button id="openFolder" disabled>Abrir carpeta</button>
+      <button id="export" class="primary">${rec.exportedTo ? 'Volver a exportar' : 'Exportar'}</button>
+      <button id="openFolder" hidden>Abrir carpeta</button>
       <button id="del">Borrar</button>
     </div>
     <div id="progress" class="hint"></div>
@@ -155,15 +193,19 @@ async function renderDetail() {
   renderExported(rec);
   document.getElementById('openFolder').onclick = () => rec.exportDownloadId && chrome.downloads.show(rec.exportDownloadId);
   document.getElementById('del').onclick = async () => {
-    if (!confirm('¿Borrar esta grabación de la extensión? Lo ya exportado a Descargas no se toca.')) return;
+    if (!confirm('¿Borrar esta grabación de la extensión? Lo ya exportado no se toca.')) return;
     await deleteRecording(rec.id);
     location.href = 'recordings.html';
   };
-  const doExport = async () => {
+  const doExport = async (interactive) => {
     const btn = document.getElementById('export');
     btn.disabled = true;
     try {
-      await exportRecording(rec);
+      const result = await exportRecording(rec, interactive);
+      if (result === 'needs-permission') {
+        setProgress('Chrome pide confirmar el acceso a la carpeta de destino: pulsa «Exportar» y acepta (elige «Permitir en cada visita» para que no vuelva a preguntar).', 'error');
+        return;
+      }
       setProgress('');
       renderExported(rec);
       btn.textContent = 'Volver a exportar';
@@ -173,8 +215,8 @@ async function renderDetail() {
       btn.disabled = false;
     }
   };
-  document.getElementById('export').onclick = doExport;
-  if (params.get('export') === '1' && !rec.exportedTo) doExport();
+  document.getElementById('export').onclick = () => doExport(true);
+  if (params.get('export') === '1' && !rec.exportedTo) doExport(false);
 }
 
 (id ? renderDetail() : renderList()).catch((e) => {

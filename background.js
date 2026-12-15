@@ -49,6 +49,7 @@ async function handle(msg) {
       const r = await toOffscreen({
         type: 'start',
         streamId: msg.streamId,
+        size: msg.size,
         tabId: msg.tabId,
         title: msg.title,
         url: msg.url,
