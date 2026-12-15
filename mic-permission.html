@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>TabScribe · Permiso de micrófono</title>
+<link rel="stylesheet" href="lib/ui.css">
+<style>
+  body { max-width: 520px; margin: 64px auto; padding: 0 16px; text-align: center; }
+  #msg { font-size: 16px; margin: 16px 0; }
+  .steps { text-align: left; }
+</style>
+<body>
+  <h1>Permiso de micrófono</h1>
+  <p id="msg">Chrome te va a preguntar si TabScribe puede usar el micrófono. Pulsa <strong>Permitir</strong>.</p>
+  <div id="denied" class="steps" hidden>
+    <p>El permiso está <strong>bloqueado</strong>. Para desbloquearlo:</p>
+    <ol>
+      <li>Pulsa <strong>Abrir ajustes</strong>.</li>
+      <li>En <em>Micrófono</em>, elige <strong>Permitir</strong>.</li>
+      <li>Vuelve aquí y pulsa <strong>Reintentar</strong>.</li>
+    </ol>
+  </div>
+  <div class="row" style="justify-content:center">
+    <button id="retry" class="primary" hidden>Reintentar</button>
+    <button id="settings" hidden>Abrir ajustes</button>
+  </div>
+  <script type="module" src="mic-permission.js"></script>
+</body>
+</html>

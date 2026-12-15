@@ -2,6 +2,7 @@ import { getRecording, listRecordings, putRecording, deleteRecording } from './l
 import { getSettings } from './lib/settings.js';
 import { getExportDir, dirPermission, writeFile } from './lib/fsdir.js';
 import { fmtClock, folderName, localIso } from './lib/util.js';
+import { buildCaptionsTranscript, parseGlossary, TRANSCRIPT_NOTICE } from './lib/transcript.js';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -30,16 +31,17 @@ function shotFiles(rec) {
   });
 }
 
-/** Lista ordenada de [ruta, blob]: audios, subtítulos, capturas y reunion.json el último. */
-function exportFiles(rec) {
+/** Lista ordenada de [ruta, blob]: audios, subtítulos y transcripción, capturas y reunion.json el último. */
+async function exportFiles(rec) {
+  const glossary = parseGlossary((await getSettings()).glossary);
   const shots = shotFiles(rec);
   const files = [
     ['audio.webm', rec.audio.mix],
     ['audio-pestana.webm', rec.audio.tab],
   ];
   if (rec.audio.mic) files.push(['audio-micro.webm', rec.audio.mic]);
-  if (rec.captions?.length) files.push(['subtitulos-teams.json', jsonBlob(rec.captions)]);
-  for (const s of shots) files.push([s.name, s.blob]);
+  const hasCaptions = !!rec.captions?.length;
+  const shotList = shots.map((s) => ({ file: s.name, tMs: s.tMs }));
   const meta = {
     app: 'TabScribe',
     version: 2,
@@ -53,10 +55,20 @@ function exportFiles(rec) {
       mix: 'audio.webm',
       tab: 'audio-pestana.webm',
       mic: rec.audio.mic ? 'audio-micro.webm' : null,
-      captions: rec.captions?.length ? 'subtitulos-teams.json' : null,
+      captions: hasCaptions ? 'subtitulos-teams.json' : null,
+      transcript: hasCaptions ? 'transcripcion-teams.md' : null,
     },
-    screenshots: shots.map((s) => ({ file: s.name, tMs: s.tMs })),
+    transcriptSource: hasCaptions ? 'teams-live-captions' : null,
+    transcriptNotice: hasCaptions ? TRANSCRIPT_NOTICE : null,
+    glossary,
+    screenshots: shotList,
   };
+  if (hasCaptions) {
+    files.push(['subtitulos-teams.json', jsonBlob(rec.captions)]);
+    const md = buildCaptionsTranscript(meta, rec.captions, shotList, glossary);
+    files.push(['transcripcion-teams.md', new Blob([md], { type: 'text/markdown' })]);
+  }
+  for (const s of shots) files.push([s.name, s.blob]);
   files.push(['reunion.json', jsonBlob(meta)]); // su presencia indica que la carpeta está completa
   return files;
 }
@@ -65,7 +77,7 @@ function exportFiles(rec) {
 async function exportToDir(rec, root) {
   const name = folderName(rec);
   const dir = await root.getDirectoryHandle(name, { create: true });
-  const files = exportFiles(rec);
+  const files = await exportFiles(rec);
   for (const [i, [path, blob]] of files.entries()) {
     setProgress(`Guardando ${i + 1}/${files.length}: ${path}`);
     await writeFile(dir, path, blob);
@@ -96,7 +108,7 @@ function waitDownload(downloadId) {
 async function exportToDownloads(rec) {
   const st = await getSettings();
   const dir = `${st.folder}/${folderName(rec)}`;
-  const files = exportFiles(rec);
+  const files = await exportFiles(rec);
   let firstId = null;
   await chrome.downloads.setUiOptions({ enabled: false }).catch(() => {});
   try {

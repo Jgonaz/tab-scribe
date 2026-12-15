@@ -12,9 +12,18 @@
   #toggle { width: 100%; margin: 10px 0; padding: 10px; }
   #counters { font-size: 12px; color: var(--muted); }
   .links { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
-  #micWarn, #capWarn, #error { font-size: 12px; margin: 6px 0; }
+  #capWarn, #error { font-size: 12px; margin: 6px 0; }
+  .banner { background: #fce8e6; color: #a50e0e; border: 1px solid #f28b82; border-radius: 8px; padding: 10px; margin: 0 0 10px; font-size: 13px; }
+  .banner strong { display: block; margin-bottom: 4px; }
+  .banner button { margin-top: 8px; width: 100%; background: #d93025; border-color: #d93025; color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .banner { background: #3c1f1e; color: #f6aea9; border-color: #8c2f2a; } }
 </style>
 <body>
+  <div id="micBanner" class="banner" hidden>
+    <strong id="micBannerTitle">Tu micrófono no tiene permiso</strong>
+    <span id="micBannerText">Si grabas así, tu voz no quedará en la grabación.</span>
+    <button id="micBannerBtn">Conceder permiso de micrófono</button>
+  </div>
   <div id="state">Listo para grabar</div>
   <div id="timer">00:00:00</div>
   <div id="title"></div>
@@ -29,7 +38,6 @@
   <div id="error" class="error"></div>
   <div id="capWarn" class="error" hidden>No llega ningún subtítulo de Teams: ¿los tienes activados? (Más → Idioma y voz → Activar subtítulos en directo)</div>
   <div id="dirWarn" class="hint" hidden style="font-size:12px;margin:6px 0">Consejo: elige una carpeta de destino en <a href="#" id="fixDir">Opciones</a> para exportar sin diálogos de descarga.</div>
-  <div id="micWarn" class="error" hidden>El micrófono no tiene permiso todavía. <a href="#" id="fixMic">Concederlo</a></div>
 
   <div class="links">
     <a href="#" id="openRecordings">Grabaciones</a>

@@ -1,8 +1,9 @@
 import { DEFAULTS, getSettings } from './lib/settings.js';
 import { getExportDir, pickExportDir, clearExportDir, dirPermission } from './lib/fsdir.js';
+import { openMicPermissionPage } from './lib/mic.js';
 
 const $ = (id) => document.getElementById(id);
-const TEXT_FIELDS = ['myName', 'captionTextSelector', 'captionAuthorSelector', 'folder'];
+const TEXT_FIELDS = ['myName', 'captionTextSelector', 'captionAuthorSelector', 'folder', 'glossary'];
 const NUM_FIELDS = ['screenshotIntervalSec', 'screenshotChangePct', 'screenshotMaxWidth', 'screenshotQuality'];
 const CHECK_FIELDS = ['useMic', 'screenshots', 'teamsCaptions'];
 
@@ -30,6 +31,7 @@ async function grantMic() {
     s.getTracks().forEach((t) => t.stop());
   } catch (e) {
     status('micStatus', `No concedido (${e.name})`, 'error');
+    if (e.name === 'NotAllowedError') openMicPermissionPage(); // explica cómo desbloquearlo
     return;
   }
   refreshMic();

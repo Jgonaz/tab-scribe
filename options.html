@@ -10,7 +10,7 @@
 </style>
 <body>
   <h1>TabScribe · Opciones</h1>
-  <p class="hint">Todo se queda en este navegador y en tu carpeta de Descargas.</p>
+  <p class="hint">Todo se queda en este navegador y en la carpeta donde exportes las grabaciones.</p>
 
   <h2>Micrófono</h2>
   <label class="row" style="font-weight:400"><input type="checkbox" id="useMic" style="width:auto"> Grabar también mi micrófono</label>
@@ -39,6 +39,9 @@
   <h2>Teams</h2>
   <label class="row" style="font-weight:400"><input type="checkbox" id="teamsCaptions" style="width:auto"> Leer los subtítulos en directo de Teams (para poner nombre a los hablantes)</label>
   <p class="hint">Actívalos en la reunión: Más → Idioma y voz → Activar subtítulos en directo. Solo los ves tú.</p>
+  <label for="glossary">Vocabulario habitual</label>
+  <textarea id="glossary" rows="4" placeholder="Un término por línea: nombres de productos, siglas, sistemas internos, nombres de compañeros…"></textarea>
+  <p class="hint">Con los subtítulos se genera <code>transcripcion-teams.md</code>. Los subtítulos automáticos fallan sobre todo en tecnicismos, siglas y nombres propios: esta lista se incluye en la transcripción y en <code>reunion.json</code> para que quien la procese (una persona o un LLM) pueda corregirlos.</p>
   <details>
     <summary>Avanzado: selectores de los subtítulos</summary>
     <p class="hint">Si Microsoft cambia el HTML de Teams y dejan de llegar subtítulos, ajusta aquí los selectores CSS.</p>
